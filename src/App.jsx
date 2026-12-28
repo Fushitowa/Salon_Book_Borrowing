@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { supabase } from "./supabase";
 
 const categories = [
   "All",
@@ -12,17 +13,6 @@ const categories = [
   "History",
   "Educational",
   "Children's Book",
-];
-
-const initialBooks = [
-  { id: 1, title: "The Silent Horizon", author: "Mara Velasquez", category: "Sci-Fi", available: true, color: "#243c93" },
-  { id: 2, title: "A Tale of Two Shadows", author: "Oliver Reed", category: "Fantasy", available: true, color: "#6150a5" },
-  { id: 3, title: "The Last Lighthouse", author: "Sofia Bennett", category: "Romance", available: true, color: "#b74d54" },
-  { id: 4, title: "Code of the Wild", author: "Nathan Cole", category: "Action", available: false, color: "#2e735f" },
-  { id: 5, title: "Whispers in the Attic", author: "Elena Graves", category: "Horror", available: true, color: "#33374a" },
-  { id: 6, title: "The Forgotten Kingdom", author: "James Hale", category: "Fantasy", available: true, color: "#8a5936" },
-  { id: 7, title: "Small Steps, Big Dreams", author: "Clara Mason", category: "Educational", available: true, color: "#2d79a8" },
-  { id: 8, title: "The Curious Moon", author: "Hannah Lee", category: "Children's Book", available: true, color: "#dc7e3e" },
 ];
 
 function SearchIcon() {
@@ -42,7 +32,9 @@ function BookIcon() {
 }
 
 function App() {
-  const [books, setBooks] = useState(initialBooks);
+  const [books, setBooks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
   const [search, setSearch] = useState("");
   const [selectedBook, setSelectedBook] = useState(null);
@@ -50,8 +42,39 @@ function App() {
   const [borrowDate, setBorrowDate] = useState("");
   const [formMessage, setFormMessage] = useState("");
   const [formError, setFormError] = useState(false);
+  const [borrowInProgress, setBorrowInProgress] = useState(false);
   const dialogRef = useRef(null);
   const nameInputRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadBooks() {
+      try {
+        const { data, error } = await supabase
+          .from("books")
+          .select("id, title, author, category, available, color")
+          .order("id");
+
+        if (cancelled) return;
+
+        if (error) {
+          setLoadError(error.message);
+        } else {
+          setBooks(data ?? []);
+        }
+      } catch (error) {
+        if (!cancelled) setLoadError(error.message);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    loadBooks();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const visibleBooks = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -85,7 +108,7 @@ function App() {
     setSelectedBook(null);
   }
 
-  function confirmBorrow() {
+  async function confirmBorrow() {
     if (!borrowerName.trim()) {
       setFormError(true);
       setFormMessage("Please enter the borrower name.");
@@ -93,14 +116,40 @@ function App() {
       return;
     }
 
-    setBooks((currentBooks) =>
-      currentBooks.map((book) =>
-        book.id === selectedBook.id ? { ...book, available: false } : book,
-      ),
-    );
-    setFormError(false);
-    setFormMessage(`${selectedBook.title} is now borrowed.`);
-    window.setTimeout(closeDialog, 900);
+    if (!borrowDate) {
+      setFormError(true);
+      setFormMessage("Please select a borrow date.");
+      return;
+    }
+
+    setBorrowInProgress(true);
+    try {
+      const { error } = await supabase.rpc("borrow_book", {
+        p_book_id: selectedBook.id,
+        p_borrower_name: borrowerName.trim(),
+        p_borrow_date: borrowDate,
+      });
+
+      if (error) {
+        setFormError(true);
+        setFormMessage(error.message);
+        return;
+      }
+
+      setBooks((currentBooks) =>
+        currentBooks.map((book) =>
+          book.id === selectedBook.id ? { ...book, available: false } : book,
+        ),
+      );
+      setFormError(false);
+      setFormMessage(`${selectedBook.title} is now borrowed.`);
+      window.setTimeout(closeDialog, 900);
+    } catch (error) {
+      setFormError(true);
+      setFormMessage(error.message);
+    } finally {
+      setBorrowInProgress(false);
+    }
   }
 
   const catalogTitle = activeCategory === "All" ? "Complete Library" : activeCategory;
@@ -170,7 +219,16 @@ function App() {
             </span>
           </div>
 
-          {visibleBooks.length > 0 ? (
+          {loading ? (
+            <div className="empty-state">
+              <h2>Loading library...</h2>
+            </div>
+          ) : loadError ? (
+            <div className="empty-state">
+              <h2>Could not load the library</h2>
+              <p>{loadError}</p>
+            </div>
+          ) : visibleBooks.length > 0 ? (
             <div className="book-grid">
               {visibleBooks.map((book) => (
                 <article className="book-card" key={book.id}>
@@ -253,8 +311,13 @@ function App() {
               onChange={(event) => setBorrowDate(event.target.value)}
             />
           </div>
-          <button className="confirm-button" type="button" onClick={confirmBorrow}>
-            Confirm borrowing
+          <button
+            className="confirm-button"
+            type="button"
+            disabled={borrowInProgress}
+            onClick={confirmBorrow}
+          >
+            {borrowInProgress ? "Borrowing..." : "Confirm borrowing"}
           </button>
           <p className={`form-message${formError ? " error" : ""}`} role="status">
             {formMessage}

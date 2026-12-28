@@ -174,7 +174,11 @@ function App() {
       <header className="topbar">
         <div className="topbar-inner">
           <a className="brand" href="#" aria-label="salon_Books home">
-            <span className="brand-symbol" aria-hidden="true">B</span>
+            <img
+              className="brand-logo"
+              src="/salon-books-logo.png"
+              alt="salon_Books logo"
+            />
             <span>
               <strong>salon_Books</strong>
               <small>Private book library</small>

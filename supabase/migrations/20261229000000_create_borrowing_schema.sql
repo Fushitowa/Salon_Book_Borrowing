@@ -4,7 +4,8 @@ create table if not exists public.books (
   author text not null,
   category text not null,
   available boolean not null default true,
-  color text not null default '#243c93'
+  color text not null default '#243c93',
+  cover_url text
 );
 
 create table if not exists public.borrowings (
@@ -61,14 +62,32 @@ $$;
 revoke all on function public.borrow_book(bigint, text, date) from public;
 grant execute on function public.borrow_book(bigint, text, date) to anon, authenticated;
 
-insert into public.books (title, author, category, available, color)
+create unique index if not exists books_title_unique on public.books (title);
+
+insert into public.books (title, author, category, available, cover_url)
 values
-  ('The Silent Horizon', 'Mara Velasquez', 'Sci-Fi', true, '#243c93'),
-  ('A Tale of Two Shadows', 'Oliver Reed', 'Fantasy', true, '#6150a5'),
-  ('The Last Lighthouse', 'Sofia Bennett', 'Romance', true, '#b74d54'),
-  ('Code of the Wild', 'Nathan Cole', 'Action', false, '#2e735f'),
-  ('Whispers in the Attic', 'Elena Graves', 'Horror', true, '#33374a'),
-  ('The Forgotten Kingdom', 'James Hale', 'Fantasy', true, '#8a5936'),
-  ('Small Steps, Big Dreams', 'Clara Mason', 'Educational', true, '#2d79a8'),
-  ('The Curious Moon', 'Hannah Lee', 'Children''s Book', true, '#dc7e3e')
-on conflict do nothing;
+  ('One Piece, Vol. 1', 'Eiichiro Oda', 'Anime', true, 'https://covers.openlibrary.org/b/isbn/9781569319017-L.jpg'),
+  ('Naruto, Vol. 1', 'Masashi Kishimoto', 'Anime', true, 'https://covers.openlibrary.org/b/isbn/9781569319000-L.jpg'),
+  ('Attack on Titan, Vol. 1', 'Hajime Isayama', 'Anime', true, 'https://covers.openlibrary.org/b/isbn/9781612620244-L.jpg'),
+  ('Death Note, Vol. 1', 'Tsugumi Ohba & Takeshi Obata', 'Anime', true, 'https://covers.openlibrary.org/b/isbn/9781421501680-L.jpg'),
+  ('Demon Slayer, Vol. 1', 'Koyoharu Gotouge', 'Anime', true, 'https://covers.openlibrary.org/b/isbn/9781974700523-L.jpg'),
+  ('Fullmetal Alchemist, Vol. 1', 'Hiromu Arakawa', 'Anime', true, 'https://covers.openlibrary.org/b/isbn/9781591169208-L.jpg'),
+  ('Inuyasha, Vol. 1', 'Rumiko Takahashi', 'Anime', true, 'https://covers.openlibrary.org/b/isbn/9781569319475-L.jpg'),
+  ('Sailor Moon, Vol. 1', 'Naoko Takeuchi', 'Anime', true, 'https://covers.openlibrary.org/b/isbn/9781935429746-L.jpg'),
+  ('Dragon Ball, Vol. 1', 'Akira Toriyama', 'Anime', true, 'https://covers.openlibrary.org/b/isbn/9781569319208-L.jpg'),
+  ('Bleach, Vol. 1', 'Tite Kubo', 'Anime', true, 'https://covers.openlibrary.org/b/isbn/9781591164418-L.jpg'),
+  ('Berserk, Vol. 1', 'Kentaro Miura', 'Manga', true, 'https://covers.openlibrary.org/b/isbn/9781593070205-L.jpg'),
+  ('Vagabond, Vol. 1', 'Takehiko Inoue', 'Manga', true, 'https://covers.openlibrary.org/b/isbn/9781421520544-L.jpg'),
+  ('Batman: Year One', 'Frank Miller & David Mazzucchelli', 'Comics', true, 'https://covers.openlibrary.org/b/isbn/9781401207526-L.jpg'),
+  ('Watchmen', 'Alan Moore & Dave Gibbons', 'Comics', true, 'https://covers.openlibrary.org/b/isbn/9780930289232-L.jpg'),
+  ('Maus I: My Father Bleeds History', 'Art Spiegelman', 'Graphic Novel', true, 'https://covers.openlibrary.org/b/isbn/9780394747231-L.jpg'),
+  ('Persepolis: The Story of a Childhood', 'Marjane Satrapi', 'Graphic Novel', true, 'https://covers.openlibrary.org/b/isbn/9780375714573-L.jpg'),
+  ('The Sandman: Preludes & Nocturnes', 'Neil Gaiman & Sam Kieth', 'Comics', true, 'https://covers.openlibrary.org/b/isbn/9781563892271-L.jpg'),
+  ('The Walking Dead: Book One', 'Robert Kirkman', 'Comics', true, 'https://covers.openlibrary.org/b/isbn/9781582406190-L.jpg'),
+  ('Akira, Vol. 1', 'Katsuhiro Otomo', 'Manga', true, 'https://covers.openlibrary.org/b/isbn/9781935429005-L.jpg'),
+  ('D.Gray-Man, Vol. 1', 'Katsura Hoshino', 'Manga', true, 'https://covers.openlibrary.org/b/isbn/9781421506234-L.jpg')
+on conflict (title) do update set
+  author = excluded.author,
+  category = excluded.category,
+  available = excluded.available,
+  cover_url = excluded.cover_url;
